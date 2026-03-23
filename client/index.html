@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notification System — Live Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: #2a2a40;
+    --accent: #6c63ff;
+    --accent2: #ff6584;
+    --success: #00e676;
+    --warning: #ffab40;
+    --error: #ff5252;
+    --info: #40c4ff;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'IBM Plex Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-display);
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: 380px 1fr;
+    grid-template-areas:
+      "header header"
+      "sidebar main";
+  }
+
+  /* ── Header ──────────────────────────────────────────────── */
+  header {
+    grid-area: header;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 800;
+    font-size: 1.15rem;
+    letter-spacing: -0.03em;
+  }
+
+  .logo-icon {
+    width: 32px;
+    height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .logo-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+  }
+
+  .ws-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    padding: 6px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    transition: all 0.3s;
+  }
+
+  .ws-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--error);
+    transition: background 0.3s;
+  }
+
+  .ws-dot.connected {
+    background: var(--success);
+    animation: pulse-dot 2s infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,230,118,0.4); }
+    50% { box-shadow: 0 0 0 5px rgba(0,230,118,0); }
+  }
+
+  .unread-badge {
+    background: var(--accent2);
+    color: #fff;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    padding: 3px 9px;
+    border-radius: 100px;
+    display: none;
+    animation: pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+
+  .unread-badge.visible { display: inline-block; }
+
+  @keyframes pop {
+    from { transform: scale(0.5); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  /* ── Sidebar ─────────────────────────────────────────────── */
+  aside {
+    grid-area: sidebar;
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+    background: var(--surface);
+  }
+
+  .section-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  /* User setup */
+  .user-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .user-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.85rem;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    flex-shrink: 0;
+  }
+
+  .user-meta { flex: 1; overflow: hidden; }
+  .user-id { font-family: var(--font-mono); font-size: 0.78rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-status { font-size: 0.68rem; color: var(--muted); margin-top: 2px; }
+
+  /* Form */
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+
+  label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  input, select, textarea {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+  }
+
+  textarea { resize: vertical; min-height: 70px; }
+
+  select option { background: var(--surface2); }
+
+  .type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .type-btn {
+    padding: 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .type-btn:hover { border-color: var(--accent); color: var(--text); }
+  .type-btn.active { border-color: currentColor; }
+  .type-btn[data-type="info"].active { color: var(--info); background: rgba(64,196,255,0.08); }
+  .type-btn[data-type="success"].active { color: var(--success); background: rgba(0,230,118,0.08); }
+  .type-btn[data-type="warning"].active { color: var(--warning); background: rgba(255,171,64,0.08); }
+  .type-btn[data-type="error"].active { color: var(--error); background: rgba(255,82,82,0.08); }
+
+  .send-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.88rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .send-btn:hover { background: #7c74ff; transform: translateY(-1px); }
+  .send-btn:active { transform: translateY(0); }
+  .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .send-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    pointer-events: none;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .stat-value {
+    font-weight: 800;
+    font-size: 1.6rem;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .stat-label {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Main ────────────────────────────────────────────────── */
+  main {
+    grid-area: main;
+    padding: 24px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .main-title {
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: -0.02em;
+  }
+
+  .filter-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 10px;
+  }
+
+  .filter-tab {
+    padding: 5px 14px;
+    border-radius: 7px;
+    border: none;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .filter-tab.active {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .mark-all-btn {
+    padding: 6px 14px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .mark-all-btn:hover { border-color: var(--success); color: var(--success); }
+
+  /* Notification cards */
+  #feed {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .notif-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .notif-card:hover { border-color: var(--accent); background: var(--surface2); }
+  .notif-card.unread { border-left: 3px solid var(--accent); }
+  .notif-card.unread::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(90deg, rgba(108,99,255,0.04), transparent 40%);
+    pointer-events: none;
+  }
+
+  .notif-card.read { opacity: 0.65; }
+
+  .notif-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    flex-shrink: 0;
+  }
+
+  .notif-icon.info { background: rgba(64,196,255,0.12); }
+  .notif-icon.success { background: rgba(0,230,118,0.12); }
+  .notif-icon.warning { background: rgba(255,171,64,0.12); }
+  .notif-icon.error { background: rgba(255,82,82,0.12); }
+
+  .notif-body { flex: 1; min-width: 0; }
+
+  .notif-title {
+    font-weight: 700;
+    font-size: 0.88rem;
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .notif-message {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--muted);
+    line-height: 1.5;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .notif-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .notif-type-chip {
+    font-family: var(--font-mono);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .notif-type-chip.info { color: var(--info); background: rgba(64,196,255,0.1); }
+  .notif-type-chip.success { color: var(--success); background: rgba(0,230,118,0.1); }
+  .notif-type-chip.warning { color: var(--warning); background: rgba(255,171,64,0.1); }
+  .notif-type-chip.error { color: var(--error); background: rgba(255,82,82,0.1); }
+
+  .notif-time {
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .new-chip {
+    font-family: var(--font-mono);
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: var(--accent);
+    color: #fff;
+    animation: pulse-new 2s infinite;
+  }
+
+  @keyframes pulse-new {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 80px 0;
+    color: var(--muted);
+  }
+
+  .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+  .empty-state p { font-family: var(--font-mono); font-size: 0.82rem; }
+
+  /* Log panel */
+  .log-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .log-title {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .log-clear {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    cursor: pointer;
+  }
+  .log-clear:hover { color: var(--text); }
+
+  #log {
+    padding: 12px 16px;
+    max-height: 150px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+
+  .log-entry {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    display: flex;
+    gap: 10px;
+  }
+
+  .log-entry .ts { color: var(--muted); flex-shrink: 0; }
+  .log-entry.recv .msg { color: var(--success); }
+  .log-entry.send .msg { color: var(--info); }
+  .log-entry.warn .msg { color: var(--warning); }
+  .log-entry.err .msg { color: var(--error); }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    top: 80px;
+    right: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 1000;
+    pointer-events: none;
+  }
+
+  .toast {
+    padding: 12px 18px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 0.82rem;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    animation: toastIn 0.3s ease;
+    pointer-events: all;
+    max-width: 300px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateX(30px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .toast.success { border-color: var(--success); }
+  .toast.error { border-color: var(--error); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    NotifOS
+  </div>
+  <div style="display:flex; gap:12px; align-items:center;">
+    <span id="unreadBadge" class="unread-badge">0 unread</span>
+    <div class="ws-badge">
+      <div class="ws-dot" id="wsDot"></div>
+      <span id="wsStatus">disconnected</span>
+    </div>
+  </div>
+</header>
+
+<aside>
+  <!-- User Setup -->
+  <div>
+    <div class="section-label">Session</div>
+    <div class="user-panel">
+      <div class="user-info">
+        <div class="avatar" id="avatarEl">?</div>
+        <div class="user-meta">
+          <div class="user-id" id="userIdDisplay">Not connected</div>
+          <div class="user-status" id="userStatusText">Enter your user ID below</div>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>User ID</label>
+        <div style="display:flex; gap:6px;">
+          <input id="userIdInput" type="text" placeholder="e.g. user_42" value="user_01">
+          <button onclick="connect()" style="
+            padding: 10px 14px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            cursor: pointer;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            white-space: nowrap;
+          ">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Send Notification -->
+  <div>
+    <div class="section-label">Send Notification</div>
+    <div class="form-group">
+      <label>Target User ID</label>
+      <input id="targetUserId" type="text" placeholder="user_01" value="user_01">
+    </div>
+    <div class="form-group" style="margin-top:10px;">
+      <label>Type</label>
+      <div class="type-grid">
+        <button class="type-btn active" data-type="info" onclick="selectType('info')">ℹ️ Info</button>
+        <button class="type-btn" data-type="success" onclick="selectType('success')">✅ Success</button>
+        <button class="type-btn" data-type="warning" onclick="selectType('warning')">⚠️ Warning</button>
+        <button class="type-btn" data-type="error" onclick="selectType('error')">🚫 Error</button>
+      </div>
+    </div>
+    <div class="form-group" style="margin-top:10px;">
+      <label>Title</label>
+      <input id="notifTitle" type="text" placeholder="Notification title" value="Welcome to NotifOS">
+    </div>
+    <div class="form-group" style="margin-top:10px;">
+      <label>Message</label>
+      <textarea id="notifMessage" placeholder="Notification body...">Real-time delivery is working! 🎉</textarea>
+    </div>
+    <div style="margin-top:14px;">
+      <button class="send-btn" id="sendBtn" onclick="sendNotification()">
+        ⚡ Send Notification
+      </button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div>
+    <div class="section-label">Stats</div>
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-value" id="totalCount" style="color:var(--accent)">0</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="unreadCount" style="color:var(--accent2)">0</div>
+        <div class="stat-label">Unread</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<main>
+  <div class="main-header">
+    <div class="main-title">Live Feed</div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="setFilter('all', this)">All</button>
+        <button class="filter-tab" onclick="setFilter('unread', this)">Unread</button>
+      </div>
+      <button class="mark-all-btn" onclick="markAllRead()">Mark all read</button>
+    </div>
+  </div>
+
+  <div id="feed">
+    <div class="empty-state">
+      <div class="icon">🔔</div>
+      <p>No notifications yet.<br>Connect and send one to get started.</p>
+    </div>
+  </div>
+
+  <!-- WS Event Log -->
+  <div class="log-panel">
+    <div class="log-header">
+      <div class="log-title">WebSocket Event Log</div>
+      <button class="log-clear" onclick="clearLog()">Clear</button>
+    </div>
+    <div id="log"></div>
+  </div>
+</main>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ── Config ───────────────────────────────────────────────────────────────────
+const API_BASE = 'http://localhost:3000/api/v1';
+const WS_BASE  = 'ws://localhost:3000';
+
+// ── State ────────────────────────────────────────────────────────────────────
+let ws = null;
+let currentUserId = null;
+let selectedType = 'info';
+let notifications = [];
+let currentFilter = 'all';
+let reconnectTimer = null;
+let reconnectAttempts = 0;
+
+// ── Type icons ───────────────────────────────────────────────────────────────
+const TYPE_ICONS = { info: 'ℹ️', success: '✅', warning: '⚠️', error: '🚫' };
+
+// ── WebSocket ────────────────────────────────────────────────────────────────
+function connect() {
+  const userId = document.getElementById('userIdInput').value.trim();
+  if (!userId) return showToast('Enter a user ID', 'error');
+
+  if (ws) { ws.close(); ws = null; }
+
+  currentUserId = userId;
+  updateUserPanel(userId, 'Connecting...');
+
+  ws = new WebSocket(`${WS_BASE}?userId=${encodeURIComponent(userId)}`);
+
+  ws.onopen = () => {
+    reconnectAttempts = 0;
+    setWsStatus(true);
+    addLog('recv', `Connected as ${userId}`);
+    updateUserPanel(userId, 'Online');
+    loadNotifications();
+    loadUnreadCount();
+  };
+
+  ws.onmessage = (e) => {
+    try {
+      const { event, data } = JSON.parse(e.data);
+      addLog('recv', `${event}: ${data?.title || data?.userId || JSON.stringify(data).slice(0,60)}`);
+
+      if (event === 'notification') {
+        handleIncomingNotification(data);
+      }
+    } catch {}
+  };
+
+  ws.onclose = () => {
+    setWsStatus(false);
+    updateUserPanel(currentUserId, 'Disconnected — reconnecting...');
+    addLog('warn', 'WebSocket closed');
+    scheduleReconnect();
+  };
+
+  ws.onerror = () => addLog('err', 'WebSocket error');
+}
+
+function scheduleReconnect() {
+  if (reconnectTimer) return;
+  const delay = Math.min(1000 * 2 ** reconnectAttempts, 30000);
+  reconnectAttempts++;
+  addLog('warn', `Reconnecting in ${delay / 1000}s (attempt ${reconnectAttempts})`);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (currentUserId) connect();
+  }, delay);
+}
+
+function setWsStatus(connected) {
+  document.getElementById('wsDot').className = 'ws-dot' + (connected ? ' connected' : '');
+  document.getElementById('wsStatus').textContent = connected ? 'connected' : 'disconnected';
+}
+
+// ── Notification CRUD ────────────────────────────────────────────────────────
+async function sendNotification() {
+  const targetUserId = document.getElementById('targetUserId').value.trim();
+  const title   = document.getElementById('notifTitle').value.trim();
+  const message = document.getElementById('notifMessage').value.trim();
+
+  if (!targetUserId || !title || !message) return showToast('Fill all fields', 'error');
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+
+  try {
+    const res = await fetch(`${API_BASE}/notify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: targetUserId, type: selectedType, title, message }),
+    });
+
+    const json = await res.json();
+    if (json.success) {
+      addLog('send', `Queued notification ${json.data.notificationId}`);
+      showToast('Notification queued ✓', 'success');
+    } else {
+      showToast(json.error || 'Failed', 'error');
+    }
+  } catch (err) {
+    showToast('API unreachable — is the server running?', 'error');
+    addLog('err', err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ Send Notification';
+  }
+}
+
+async function loadNotifications() {
+  if (!currentUserId) return;
+  try {
+    const res = await fetch(`${API_BASE}/notifications/${currentUserId}/recent`);
+    const json = await res.json();
+    if (json.success) {
+      notifications = json.data;
+      renderFeed();
+      updateStats();
+    }
+  } catch {}
+}
+
+async function loadUnreadCount() {
+  if (!currentUserId) return;
+  try {
+    const res = await fetch(`${API_BASE}/notifications/${currentUserId}/unread-count`);
+    const json = await res.json();
+    if (json.success) updateUnreadBadge(json.data.count);
+  } catch {}
+}
+
+async function markRead(notificationId) {
+  if (!currentUserId) return;
+  try {
+    await fetch(`${API_BASE}/notifications/${notificationId}/read`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId: currentUserId }),
+    });
+    const n = notifications.find(x => x.notificationId === notificationId);
+    if (n && !n.read) {
+      n.read = true;
+      renderFeed();
+      updateStats();
+      const count = notifications.filter(x => !x.read).length;
+      updateUnreadBadge(count);
+    }
+  } catch {}
+}
+
+async function markAllRead() {
+  if (!currentUserId) return;
+  try {
+    await fetch(`${API_BASE}/notifications/${currentUserId}/read-all`, { method: 'PATCH' });
+    notifications.forEach(n => n.read = true);
+    renderFeed();
+    updateStats();
+    updateUnreadBadge(0);
+    showToast('All marked as read', 'success');
+  } catch {}
+}
+
+// ── Incoming real-time notification ─────────────────────────────────────────
+function handleIncomingNotification(data) {
+  // Only show if it's for the current user
+  if (data.userId !== currentUserId) return;
+
+  notifications.unshift({
+    notificationId: data.notificationId,
+    type: data.type,
+    title: data.title,
+    message: data.message,
+    read: false,
+    createdAt: data.createdAt || new Date().toISOString(),
+    isNew: true,
+  });
+
+  renderFeed();
+  updateStats();
+  const unread = notifications.filter(x => !x.read).length;
+  updateUnreadBadge(unread);
+  showToast(`New: ${data.title}`, 'success');
+
+  // Remove "new" flag after 5s
+  setTimeout(() => {
+    const n = notifications.find(x => x.notificationId === data.notificationId);
+    if (n) { n.isNew = false; renderFeed(); }
+  }, 5000);
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function renderFeed() {
+  const filtered = currentFilter === 'unread'
+    ? notifications.filter(n => !n.read)
+    : notifications;
+
+  const feed = document.getElementById('feed');
+
+  if (filtered.length === 0) {
+    feed.innerHTML = `<div class="empty-state"><div class="icon">🔔</div><p>${
+      currentFilter === 'unread' ? 'No unread notifications.' : 'No notifications yet.'
+    }</p></div>`;
+    return;
+  }
+
+  feed.innerHTML = filtered.map(n => `
+    <div class="notif-card ${n.read ? 'read' : 'unread'}"
+         onclick="markRead('${n.notificationId}')">
+      <div class="notif-icon ${n.type}">${TYPE_ICONS[n.type] || '🔔'}</div>
+      <div class="notif-body">
+        <div class="notif-title">${escapeHtml(n.title)}</div>
+        <div class="notif-message">${escapeHtml(n.message)}</div>
+        <div class="notif-meta">
+          <span class="notif-type-chip ${n.type}">${n.type}</span>
+          <span class="notif-time">${timeAgo(n.createdAt)}</span>
+          ${n.isNew ? '<span class="new-chip">LIVE</span>' : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateStats() {
+  document.getElementById('totalCount').textContent = notifications.length;
+  document.getElementById('unreadCount').textContent = notifications.filter(n => !n.read).length;
+}
+
+function updateUnreadBadge(count) {
+  const badge = document.getElementById('unreadBadge');
+  if (count > 0) {
+    badge.textContent = `${count} unread`;
+    badge.classList.add('visible');
+  } else {
+    badge.classList.remove('visible');
+  }
+}
+
+function updateUserPanel(userId, status) {
+  document.getElementById('userIdDisplay').textContent = userId;
+  document.getElementById('userStatusText').textContent = status;
+  document.getElementById('avatarEl').textContent = userId.slice(0, 2).toUpperCase();
+}
+
+// ── UI helpers ───────────────────────────────────────────────────────────────
+function selectType(type) {
+  selectedType = type;
+  document.querySelectorAll('.type-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.type === type);
+  });
+}
+
+function setFilter(filter, btn) {
+  currentFilter = filter;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFeed();
+}
+
+function addLog(type, msg) {
+  const log = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = `log-entry ${type}`;
+  entry.innerHTML = `<span class="ts">${new Date().toLocaleTimeString()}</span><span class="msg">${escapeHtml(msg)}</span>`;
+  log.prepend(entry);
+  if (log.children.length > 50) log.lastChild.remove();
+}
+
+function clearLog() { document.getElementById('log').innerHTML = ''; }
+
+function showToast(msg, type = 'success') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.innerHTML = `<span>${type === 'success' ? '✓' : '✕'}</span><span>${escapeHtml(msg)}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 3500);
+}
+
+function timeAgo(dateStr) {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  if (diff < 60_000) return 'just now';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
+  return `${Math.floor(diff / 86_400_000)}d ago`;
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Auto-connect on load
+window.addEventListener('load', () => connect());
+</script>
+</body>
+</html>
